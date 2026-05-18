@@ -1,0 +1,114 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      // Bootstrapped admin check for the project owners
+      return isSignedIn() && (
+        request.auth.token.email == 'dhrvu1432004@gmail.com' ||
+        request.auth.token.email == 'dhruvop755@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // 2. Validation Blueprints
+    function isValidMenuItem(data) {
+      return data.keys().hasAll(['name', 'price', 'category']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.price is number && data.price >= 0 &&
+             data.category is string && data.category.size() > 0 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 1000)) &&
+             (!('isAvailable' in data) || data.isAvailable is bool) &&
+             (!('isFeatured' in data) || data.isFeatured is bool) &&
+             (!('order' in data) || data.order is number);
+    }
+
+    function isValidGalleryImage(data) {
+      return data.keys().hasAll(['url']) &&
+             data.url is string && data.url.size() <= 1000 &&
+             (!('caption' in data) || (data.caption is string && data.caption.size() <= 200)) &&
+             (!('category' in data) || (data.category is string && data.category.size() <= 50)) &&
+             (!('type' in data) || (data.type in ['image', 'video'])) &&
+             (!('createdAt' in data) || data.createdAt == request.time);
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['author', 'rating', 'text']) &&
+             data.author is string && data.author.size() > 0 && data.author.size() <= 50 &&
+             data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+             data.text is string && data.text.size() > 0 && data.text.size() <= 1000 &&
+             (!('isApproved' in data) || data.isApproved is bool) &&
+             (!('createdAt' in data) || data.createdAt == request.time);
+    }
+
+    function isValidAppSetting(data) {
+      return data.keys().hasAll(['key', 'value']) &&
+             data.key is string && data.key.size() > 0 && data.key.size() <= 100 &&
+             data.value is string && data.value.size() <= 2000;
+    }
+
+    // Match blocks
+    match /menu/{itemId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidMenuItem(incoming());
+      allow update: if isAdmin() && isValidMenuItem(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /gallery/{imageId} {
+      allow read: if true;
+      allow create: if isValidGalleryImage(incoming());
+      allow update: if isAdmin() && isValidGalleryImage(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /reviews/{reviewId} {
+      // Public can see approved reviews
+      allow list: if existing().isApproved == true || isAdmin();
+      allow get: if existing().isApproved == true || isAdmin();
+      
+      // Public can create reviews for moderation
+      allow create: if isValidReview(incoming()) && incoming().isApproved == false;
+      
+      // Only Admin can moderate or delete
+      allow update: if isAdmin() && isValidReview(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin() && isValidAppSetting(incoming());
+    }
+
+    match /admins/{adminId} {
+      allow read: if isAdmin();
+      allow write: if false; // Only manageable via console
+    }
+  }
+}

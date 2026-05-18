@@ -1,0 +1,73 @@
+{
+  "entities": {
+    "MenuItem": {
+      "title": "Menu Item",
+      "description": "A dish in the restaurant menu",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "price": { "type": "number" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "isAvailable": { "type": "boolean" },
+        "isFeatured": { "type": "boolean" },
+        "order": { "type": "number" }
+      },
+      "required": ["name", "price", "category"]
+    },
+    "GalleryImage": {
+      "title": "Gallery Image",
+      "description": "An image for the restaurant gallery",
+      "type": "object",
+      "properties": {
+        "url": { "type": "string" },
+        "caption": { "type": "string" },
+        "category": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["url"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Customer review",
+      "type": "object",
+      "properties": {
+        "author": { "type": "string" },
+        "rating": { "type": "number" },
+        "text": { "type": "string" },
+        "isApproved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["author", "rating", "text"]
+    },
+    "AppSetting": {
+      "title": "App Setting",
+      "description": "Global application configuration",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string" },
+        "value": { "type": "string" }
+      },
+      "required": ["key", "value"]
+    }
+  },
+  "firestore": {
+    "/menu": {
+      "schema": "MenuItem",
+      "description": "The full menu items"
+    },
+    "/gallery": {
+      "schema": "GalleryImage",
+      "description": "Restaurant gallery photos"
+    },
+    "/reviews": {
+      "schema": "Review",
+      "description": "Customer feedback"
+    },
+    "/settings": {
+      "schema": "AppSetting",
+      "description": "Global config like banner text and contact info"
+    }
+  }
+}
